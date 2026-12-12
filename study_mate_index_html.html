@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Study Mate - แอปจัดการการเรียนสุดคิวท์</title>
+    <meta name="description" content="Study Mate เว็บแอปพลิเคชันเพื่อการศึกษา ช่วยนักเรียนจัดการการบ้าน ตารางเรียน วันสอบ และจับเวลาอ่านหนังสือในที่เดียว">
+    
+    <!-- PWA & Mobile App Meta Tags -->
+    <meta name="theme-color" content="#9B7EDE">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Study Mate">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit & Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tone.js สำหรับเสียงแจ้งเตือน -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Kanit', 'sans-serif'],
+                    },
+                    colors: {
+                        pastel: {
+                            purple: '#9B7EDE',
+                            purpleLight: '#F3EEFF',
+                            purpleBorder: '#E0D4FC',
+                            pink: '#FF8FAB',
+                            pinkLight: '#FFF0F3',
+                            pinkBorder: '#FFD6E0',
+                            green: '#52B788',
+                            greenLight: '#EBF8F2',
+                            greenBorder: '#C7EBD9',
+                            bg: '#FAF8FF',
+                            text: '#3D3752',
+                            muted: '#847E99'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FAF8FF;
+            color: #3D3752;
+            font-family: 'Prompt', sans-serif;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F3EEFF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D0BFFF;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9B7EDE;
+        }
+        .tab-active {
+            background-color: #9B7EDE;
+            color: white;
+            box-shadow: 0 4px 12px rgba(155, 126, 222, 0.3);
+        }
+        .card-hover {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(155, 126, 222, 0.15);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (แทน alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal (แทน confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border-2 border-pastel-purpleBorder transform transition-all scale-95 opacity-0" id="confirm-modal-box">
+            <div class="w-12 h-12 rounded-2xl bg-pastel-pinkLight text-pastel-pink flex items-center justify-center text-xl mb-4 mx-auto">
+                <i class="fa-solid fa-circle-question"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-center mb-2" id="confirm-title">ยืนยันการทำรายการ</h3>
+            <p class="text-sm text-pastel-muted text-center mb-6" id="confirm-message">คุณแน่ใจหรือไม่ที่จะลบรายการนี้?</p>
+            <div class="flex gap-3">
+                <button id="confirm-cancel-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 font-medium transition">ยกเลิก</button>
+                <button id="confirm-ok-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-pastel-pink hover:bg-pink-500 text-white font-medium shadow-md shadow-pink-200 transition">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header & Navigation Bar -->
+    <header class="bg-white/90 backdrop-blur-md sticky top-0 z-40 border-b border-pastel-purpleBorder">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('dashboard')">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pastel-purple to-pastel-pink flex items-center justify-center text-white shadow-md shadow-purple-200 animate-float">
+                    <i class="fa-solid fa-graduation-cap text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-semibold text-lg leading-tight bg-gradient-to-r from-pastel-purple to-pastel-pink bg-clip-text text-transparent">Study Mate</h1>
+                    <p class="text-[11px] text-pastel-muted hidden sm:block">ผู้ช่วยจัดการการเรียนสุดคิวท์</p>
+                </div>
+            </div>
+
+            <!-- Right Action Buttons -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span id="current-date-badge" class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium bg-pastel-purpleLight text-pastel-purple px-3 py-1.5 rounded-full border border-pastel-purpleBorder">
+                    <i class="fa-regular fa-calendar"></i>
+                    <span id="header-date-text">กำลังโหลด...</span>
+                </span>
+
+                <!-- ปุ่มติดตั้งแอป (PWA) -->
+                <button id="btn-install-app" onclick="triggerAppInstall()" class="text-xs bg-pastel-greenLight hover:bg-emerald-100 text-pastel-green px-3 py-1.5 rounded-full border border-pastel-greenBorder transition flex items-center gap-1.5 font-medium">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    <span>ติดตั้งแอป</span>
+                </button>
+
+                <!-- ปุ่มศูนย์แจ้งเตือน (กระดิ่ง) -->
+                <button onclick="toggleNotificationDrawer()" class="relative p-2 rounded-full bg-pastel-purpleLight hover:bg-purple-100 text-pastel-purple border border-pastel-purpleBorder transition" title="การแจ้งเตือน">
+                    <i class="fa-solid fa-bell"></i>
+                    <span id="notif-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-pastel-pink text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                </button>
+
+                <!-- ปุ่มรีเซ็ตข้อมูลตัวอย่าง -->
+                <button onclick="resetDemoData()" title="โหลดข้อมูลตัวอย่าง" class="text-xs bg-pastel-pinkLight hover:bg-pink-100 text-pastel-pink px-3 py-1.5 rounded-full border border-pastel-pinkBorder transition flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden lg:inline">ตัวอย่าง</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="max-w-6xl mx-auto px-4 pb-3 pt-1 overflow-x-auto">
+            <div class="flex gap-2 min-w-max">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn tab-active px-4 py-2 rounded-2xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-house"></i> หน้าแรก
+                </button>
+                <button onclick="switchTab('homework')" id="nav-homework" class="nav-btn text-pastel-muted hover:bg-pastel-purpleLight px-4 py-2 rounded-2xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-book-open"></i> การบ้าน
+                    <span id="badge-hw-count" class="bg-pastel-pink text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('schedule')" id="nav-schedule" class="nav-btn text-pastel-muted hover:bg-pastel-purpleLight px-4 py-2 rounded-2xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-week"></i> ตารางเรียน
+                </button>
+                <button onclick="switchTab('exams')" id="nav-exams" class="nav-btn text-pastel-muted hover:bg-pastel-purpleLight px-4 py-2 rounded-2xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-hourglass-half"></i> วันสอบ
+                </button>
+                <button onclick="switchTab('pomodoro')" id="nav-pomodoro" class="nav-btn text-pastel-muted hover:bg-pastel-purpleLight px-4 py-2 rounded-2xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-stopwatch"></i> จับเวลาอ่านหนังสือ
+                </button>
+                <button onclick="switchTab('stats')" id="nav-stats" class="nav-btn text-pastel-muted hover:bg-pastel-purpleLight px-4 py-2 rounded-2xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie"></i> ความก้าวหน้า
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Notification & App Settings Drawer -->
+    <div id="notif-drawer" class="fixed inset-0 bg-black/30 backdrop-blur-xs z-50 hidden justify-end">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl border-l border-pastel-purpleBorder flex flex-col transform transition-transform duration-300 translate-x-full" id="notif-drawer-panel">
+            <!-- Header -->
+            <div class="p-5 border-b border-pastel-purpleBorder flex items-center justify-between bg-pastel-bg">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-pastel-purple text-white flex items-center justify-center">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-base">ศูนย์แจ้งเตือน & ตั้งค่าแอป</h3>
+                        <p class="text-[11px] text-pastel-muted">แจ้งเตือนการบ้าน วันสอบ และคาบเรียน</p>
+                    </div>
+                </div>
+                <button onclick="toggleNotificationDrawer()" class="w-8 h-8 rounded-full bg-white text-pastel-muted hover:text-pastel-pink flex items-center justify-center border border-pastel-purpleBorder">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Browser Notification Permission Banner -->
+            <div class="p-4 bg-pastel-purpleLight/60 border-b border-pastel-purpleBorder space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-semibold text-pastel-text">การแจ้งเตือนบนอุปกรณ์ (System Push)</div>
+                        <div id="perm-status-text" class="text-[11px] text-pastel-muted">สถานะ: กำลังตรวจสอบ...</div>
+                    </div>
+                    <button id="btn-enable-notif" onclick="requestNotificationPermission()" class="px-3 py-1.5 rounded-xl bg-pastel-purple hover:bg-purple-600 text-white text-xs font-medium shadow-sm transition">
+                        เปิดแจ้งเตือน
+                    </button>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-pastel-purpleBorder/50">
+                    <span class="text-xs text-pastel-text">🔔 เตือนล่วงหน้าก่อนถึงเวลาเรียน (นาที)</span>
+                    <select id="remind-before-mins" onchange="updateReminderSetting(this.value)" class="px-2.5 py-1 rounded-lg bg-white border border-pastel-purpleBorder text-xs font-medium text-pastel-purple">
+                        <option value="5">5 นาที</option>
+                        <option value="10">10 นาที</option>
+                        <option value="15" selected>15 นาที</option>
+                        <option value="30">30 นาที</option>
+                    </select>
+                </div>
+                <button onclick="sendTestNotification()" class="w-full py-1.5 rounded-xl bg-white hover:bg-pastel-pinkLight text-pastel-pink border border-pastel-pinkBorder text-xs font-medium transition">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> ทดสอบส่งการแจ้งเตือนทันที
+                </button>
+            </div>
+
+            <!-- Active Reminders List -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-pastel-muted">รายการแจ้งเตือนที่กำลังจะมาถึง</span>
+                    <button onclick="checkAllReminders(true)" class="text-[11px] text-pastel-purple hover:underline">รีเฟรชรายการ</button>
+                </div>
+                <div id="notif-list" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Install App Guide Modal -->
+    <div id="install-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border-2 border-pastel-greenBorder">
+            <div class="w-12 h-12 rounded-2xl bg-pastel-greenLight text-pastel-green flex items-center justify-center text-xl mb-3 mx-auto">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-center mb-1">ติดตั้ง Study Mate เป็นแอป</h3>
+            <p class="text-xs text-pastel-muted text-center mb-4">เพิ่มไว้ที่หน้าจอหลักเพื่อเปิดใช้งานได้เต็มจอเหมือนแอปทั่วไป</p>
+            <div class="space-y-3 text-xs bg-pastel-bg p-4 rounded-2xl border border-pastel-purpleBorder mb-5">
+                <div>
+                    <strong class="text-pastel-purple">📱 สำหรับ iPhone / iPad (Safari):</strong>
+                    <p class="text-pastel-muted mt-0.5">กดปุ่ม <strong>แชร์ (Share)</strong> ด้านล่าง แล้วเลือก <strong>"เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen)</strong></p>
+                </div>
+                <div class="pt-2 border-t border-pastel-purpleBorder/50">
+                    <strong class="text-pastel-green">🤖 สำหรับ Android / คอมพิวเตอร์ (Chrome):</strong>
+                    <p class="text-pastel-muted mt-0.5">กดจุด 3 จุดมุมขวาบน แล้วเลือก <strong>"ติดตั้งแอป" (Install App)</strong> หรือ <strong>"เพิ่มลงในหน้าจอหลัก"</strong></p>
+                </div>
+            </div>
+            <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-pastel-green hover:bg-emerald-600 text-white font-medium text-sm transition">
+                เข้าใจแล้ว
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ==================== 1. หน้าแรก (DASHBOARD) ==================== -->
+        <section id="view-dashboard" class="view-section space-y-6">
+            <div class="bg-gradient-to-r from-pastel-purpleLight via-pastel-pinkLight to-pastel-greenLight rounded-3xl p-6 border border-pastel-purpleBorder flex flex-col md:flex-row items-center justify-between gap-4">
+                <div>
+                    <span class="inline-block px-3 py-1 rounded-full bg-white text-pastel-purple text-xs font-medium mb-2 shadow-sm">
+                        🌸 ยินดีต้อนรับสู่ Study Mate
+                    </span>
+                    <h2 class="text-2xl font-semibold text-pastel-text mb-1">วันนี้มาตั้งใจเรียนไปด้วยกันนะ!</h2>
+                    <p class="text-sm text-pastel-muted">จัดการการบ้าน ตารางเรียน และเตรียมตัวสอบให้พร้อมในที่เดียว</p>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="switchTab('pomodoro')" class="px-4 py-2.5 rounded-2xl bg-pastel-purple hover:bg-purple-600 text-white text-sm font-medium shadow-md shadow-purple-200 transition flex items-center gap-2">
+                        <i class="fa-solid fa-play"></i> เริ่มจับเวลาอ่านหนังสือ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Summary Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div onclick="switchTab('homework')" class="cursor-pointer bg-white p-5 rounded-3xl border border-pastel-pinkBorder card-hover">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 rounded-2xl bg-pastel-pinkLight text-pastel-pink flex items-center justify-center">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <span class="text-xs text-pastel-pink font-medium bg-pastel-pinkLight px-2.5 py-1 rounded-full">ค้างส่ง</span>
+                    </div>
+                    <div class="text-2xl font-semibold" id="dash-hw-pending">0</div>
+                    <div class="text-xs text-pastel-muted mt-0.5">การบ้านที่ต้องทำ</div>
+                </div>
+
+                <div onclick="switchTab('schedule')" class="cursor-pointer bg-white p-5 rounded-3xl border border-pastel-purpleBorder card-hover">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 rounded-2xl bg-pastel-purpleLight text-pastel-purple flex items-center justify-center">
+                            <i class="fa-solid fa-chalkboard-user"></i>
+                        </div>
+                        <span class="text-xs text-pastel-purple font-medium bg-pastel-purpleLight px-2.5 py-1 rounded-full" id="dash-today-name">วันนี้</span>
+                    </div>
+                    <div class="text-2xl font-semibold" id="dash-today-classes">0</div>
+                    <div class="text-xs text-pastel-muted mt-0.5">วิชาเรียนวันนี้</div>
+                </div>
+
+                <div onclick="switchTab('exams')" class="cursor-pointer bg-white p-5 rounded-3xl border border-pastel-greenBorder card-hover">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 rounded-2xl bg-pastel-greenLight text-pastel-green flex items-center justify-center">
+                            <i class="fa-solid fa-calendar-day"></i>
+                        </div>
+                        <span class="text-xs text-pastel-green font-medium bg-pastel-greenLight px-2.5 py-1 rounded-full">ใกล้ที่สุด</span>
+                    </div>
+                    <div class="text-2xl font-semibold" id="dash-next-exam-days">-</div>
+                    <div class="text-xs text-pastel-muted mt-0.5 truncate" id="dash-next-exam-subject">ยังไม่มีกำหนดสอบ</div>
+                </div>
+
+                <div onclick="switchTab('stats')" class="cursor-pointer bg-white p-5 rounded-3xl border border-pastel-purpleBorder card-hover">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="w-10 h-10 rounded-2xl bg-pastel-purpleLight text-pastel-purple flex items-center justify-center">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
+                        <span class="text-xs text-pastel-purple font-medium bg-pastel-purpleLight px-2.5 py-1 rounded-full">สะสม</span>
+                    </div>
+                    <div class="text-2xl font-semibold" id="dash-study-mins">0 <span class="text-sm font-normal">นาที</span></div>
+                    <div class="text-xs text-pastel-muted mt-0.5">เวลาอ่านหนังสือรวม</div>
+                </div>
+            </div>
+
+            <!-- Two Column Overview -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-3xl p-6 border border-pastel-purpleBorder shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-semibold text-base flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-pastel-pink"></span>
+                            การบ้านที่ต้องรีบทำ
+                        </h3>
+                        <button onclick="switchTab('homework')" class="text-xs text-pastel-purple hover:underline">ดูทั้งหมด →</button>
+                    </div>
+                    <div id="dash-hw-list" class="space-y-3"></div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 border border-pastel-purpleBorder shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-semibold text-base flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-pastel-green"></span>
+                            ตารางเรียนวันนี้
+                        </h3>
+                        <button onclick="switchTab('schedule')" class="text-xs text-pastel-purple hover:underline">จัดการตาราง →</button>
+                    </div>
+                    <div id="dash-schedule-list" class="space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. หน้าการบ้าน (HOMEWORK) ==================== -->
+        <section id="view-homework" class="view-section hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-book-open text-pastel-pink"></i> รายการการบ้าน
+                    </h2>
+                    <p class="text-xs text-pastel-muted">เพิ่ม แก้ไขสถานะ และจัดลำดับความสำคัญของงาน</p>
+                </div>
+                <div class="flex gap-2 bg-white p-1.5 rounded-2xl border border-pastel-purpleBorder self-start">
+                    <button onclick="setHwFilter('all')" id="hw-filter-all" class="hw-filter-btn px-3 py-1 rounded-xl text-xs font-medium bg-pastel-purple text-white transition">ทั้งหมด</button>
+                    <button onclick="setHwFilter('pending')" id="hw-filter-pending" class="hw-filter-btn px-3 py-1 rounded-xl text-xs font-medium text-pastel-muted hover:bg-pastel-purpleLight transition">ยังไม่เสร็จ</button>
+                    <button onclick="setHwFilter('completed')" id="hw-filter-completed" class="hw-filter-btn px-3 py-1 rounded-xl text-xs font-medium text-pastel-muted hover:bg-pastel-purpleLight transition">เสร็จแล้ว</button>
+                </div>
+            </div>
+
+            <form id="homework-form" onsubmit="addHomework(event)" class="bg-white p-5 rounded-3xl border border-pastel-pinkBorder shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">วิชา *</label>
+                    <input type="text" id="hw-subject" required placeholder="เช่น คณิตศาสตร์" class="w-full px-3.5 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                </div>
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">รายละเอียดงาน *</label>
+                    <input type="text" id="hw-detail" required placeholder="เช่น แบบฝึกหัดหน้า 45 ข้อ 1-10" class="w-full px-3.5 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">วันส่ง *</label>
+                    <input type="date" id="hw-due" required class="w-full px-3 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">ความสำคัญ</label>
+                    <select id="hw-priority" class="w-full px-3 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                        <option value="high">🔥 ด่วนมาก</option>
+                        <option value="medium" selected>⭐ ปานกลาง</option>
+                        <option value="low">🍀 ทั่วไป</option>
+                    </select>
+                </div>
+                <div class="md:col-span-1">
+                    <button type="submit" class="w-full py-2 px-3 rounded-xl bg-pastel-pink hover:bg-pink-500 text-white font-medium text-sm shadow-md shadow-pink-200 transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-plus"></i> <span class="md:hidden">เพิ่มการบ้าน</span>
+                    </button>
+                </div>
+            </form>
+
+            <div id="homework-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ==================== 3. หน้าตารางเรียน (SCHEDULE) ==================== -->
+        <section id="view-schedule" class="view-section hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-week text-pastel-purple"></i> ตารางเรียนรายสัปดาห์
+                </h2>
+                <p class="text-xs text-pastel-muted">เพิ่มวิชาเรียนและจัดเวลาเรียนแต่ละวันให้เป็นระเบียบ</p>
+            </div>
+
+            <form id="schedule-form" onsubmit="addSchedule(event)" class="bg-white p-5 rounded-3xl border border-pastel-purpleBorder shadow-sm grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">วันเรียน *</label>
+                    <select id="sch-day" class="w-full px-3.5 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                        <option value="จันทร์">วันจันทร์</option>
+                        <option value="อังคาร">วันอังคาร</option>
+                        <option value="พุธ">วันพุธ</option>
+                        <option value="พฤหัสบดี">วันพฤหัสบดี</option>
+                        <option value="ศุกร์">วันศุกร์</option>
+                        <option value="เสาร์">วันเสาร์</option>
+                        <option value="อาทิตย์">วันอาทิตย์</option>
+                    </select>
+                </div>
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">ชื่อวิชา / ห้องเรียน *</label>
+                    <input type="text" id="sch-subject" required placeholder="เช่น ภาษาอังกฤษ (ห้อง 302)" class="w-full px-3.5 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">เวลาเริ่ม *</label>
+                    <input type="time" id="sch-start" required value="08:30" class="w-full px-3 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">เวลาสิ้นสุด *</label>
+                    <input type="time" id="sch-end" required value="09:30" class="w-full px-3 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-purple">
+                </div>
+                <div class="sm:col-span-2 md:col-span-1">
+                    <button type="submit" class="w-full py-2 px-3 rounded-xl bg-pastel-purple hover:bg-purple-600 text-white font-medium text-sm shadow-md shadow-purple-200 transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-plus"></i> <span class="md:hidden">เพิ่มวิชา</span>
+                    </button>
+                </div>
+            </form>
+
+            <div id="schedule-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== 4. หน้าวันสอบ (EXAMS) ==================== -->
+        <section id="view-exams" class="view-section hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-hourglass-half text-pastel-green"></i> นับถอยหลังวันสอบ
+                </h2>
+                <p class="text-xs text-pastel-muted">บันทึกกำหนดการสอบเพื่อวางแผนอ่านหนังสือล่วงหน้า</p>
+            </div>
+
+            <form id="exam-form" onsubmit="addExam(event)" class="bg-white p-5 rounded-3xl border border-pastel-greenBorder shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">วิชาที่สอบ *</label>
+                    <input type="text" id="exam-subject" required placeholder="เช่น ฟิสิกส์ (กลางภาค)" class="w-full px-3.5 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-green">
+                </div>
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">เนื้อหาที่ออกสอบ / หมายเหตุ</label>
+                    <input type="text" id="exam-note" placeholder="เช่น บทที่ 1-3 เรื่องการเคลื่อนที่" class="w-full px-3.5 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-green">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-medium text-pastel-muted mb-1">วันที่สอบ *</label>
+                    <input type="date" id="exam-date" required class="w-full px-3 py-2 rounded-xl bg-pastel-bg border border-pastel-purpleBorder text-sm focus:outline-none focus:border-pastel-green">
+                </div>
+                <div class="md:col-span-1">
+                    <button type="submit" class="w-full py-2 px-3 rounded-xl bg-pastel-green hover:bg-emerald-600 text-white font-medium text-sm shadow-md shadow-green-200 transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-plus"></i> <span class="md:hidden">เพิ่มวันสอบ</span>
+                    </button>
+                </div>
+            </form>
+
+            <div id="exams-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== 5. หน้าจับเวลาอ่านหนังสือ (POMODORO) ==================== -->
+        <section id="view-pomodoro" class="view-section hidden">
+            <div class="max-w-lg mx-auto bg-white rounded-3xl p-6 sm:p-8 border-2 border-pastel-purpleBorder shadow-sm text-center space-y-6">
+                <div>
+                    <span class="inline-block px-3 py-1 rounded-full bg-pastel-purpleLight text-pastel-purple text-xs font-medium mb-2">
+                        🍅 Pomodoro Focus Timer
+                    </span>
+                    <h2 class="text-xl font-semibold">ตัวจับเวลาอ่านหนังสือ</h2>
+                    <p class="text-xs text-pastel-muted mt-1">โฟกัสกับการอ่านหนังสือเป็นรอบ แล้วพักสมองสั้นๆ</p>
+                </div>
+
+                <div class="flex justify-center gap-2 bg-pastel-bg p-1.5 rounded-2xl border border-pastel-purpleBorder">
+                    <button onclick="setTimerMode('focus', 25)" id="mode-focus" class="timer-mode-btn flex-1 py-2 px-3 rounded-xl text-xs font-medium bg-pastel-purple text-white shadow-sm transition">
+                        📚 อ่านหนังสือ (25 น.)
+                    </button>
+                    <button onclick="setTimerMode('short', 5)" id="mode-short" class="timer-mode-btn flex-1 py-2 px-3 rounded-xl text-xs font-medium text-pastel-muted hover:bg-white transition">
+                        ☕ พักสั้น (5 น.)
+                    </button>
+                    <button onclick="setTimerMode('long', 15)" id="mode-long" class="timer-mode-btn flex-1 py-2 px-3 rounded-xl text-xs font-medium text-pastel-muted hover:bg-white transition">
+                        🛋️ พักยาว (15 น.)
+                    </button>
+                </div>
+
+                <div class="relative w-56 h-56 mx-auto flex items-center justify-center">
+                    <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="44" stroke="#F3EEFF" stroke-width="8" fill="none" />
+                        <circle id="timer-progress-ring" cx="50" cy="50" r="44" stroke="#9B7EDE" stroke-width="8" fill="none"
+                            stroke-dasharray="276.46" stroke-dashoffset="0" stroke-linecap="round" class="transition-all duration-500" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <div id="timer-display" class="text-4xl font-semibold tracking-wider text-pastel-text">25:00</div>
+                        <div id="timer-status-label" class="text-xs text-pastel-purple font-medium mt-1">พร้อมเริ่มโฟกัส!</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-center gap-3">
+                    <button onclick="startTimer()" id="btn-timer-start" class="px-6 py-3 rounded-2xl bg-pastel-green hover:bg-emerald-600 text-white font-medium text-sm shadow-md shadow-green-200 transition flex items-center gap-2">
+                        <i class="fa-solid fa-play"></i> เริ่มจับเวลา
+                    </button>
+                    <button onclick="pauseTimer()" id="btn-timer-pause" class="hidden px-6 py-3 rounded-2xl bg-pastel-pink hover:bg-pink-500 text-white font-medium text-sm shadow-md shadow-pink-200 transition flex items-center gap-2">
+                        <i class="fa-solid fa-pause"></i> หยุดชั่วคราว
+                    </button>
+                    <button onclick="resetTimer()" class="px-4 py-3 rounded-2xl bg-pastel-purpleLight hover:bg-purple-200 text-pastel-purple font-medium text-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-rotate-left"></i> รีเซ็ต
+                    </button>
+                </div>
+
+                <div class="pt-4 border-t border-pastel-purpleBorder flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-pastel-muted">
+                    <span>อ่านสะสมทั้งหมด: <strong id="pomo-total-mins" class="text-pastel-purple">0</strong> นาที</span>
+                    <button onclick="logManualStudyTime(25)" class="text-pastel-purple hover:underline font-medium">
+                        + บันทึกจบรอบ 25 นาทีทันที
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 6. หน้าความก้าวหน้า (STATS) ==================== -->
+        <section id="view-stats" class="view-section hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-pastel-purple"></i> สรุปความก้าวหน้าการเรียน
+                </h2>
+                <p class="text-xs text-pastel-muted">ติดตามสถิติการทำการบ้านและเวลาอ่านหนังสือสะสมของคุณ</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-3xl border border-pastel-pinkBorder shadow-sm flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-medium px-3 py-1 rounded-full bg-pastel-pinkLight text-pastel-pink">ความสำเร็จการบ้าน</span>
+                        <div class="mt-4 flex items-baseline gap-2">
+                            <span id="stat-hw-percent" class="text-4xl font-semibold text-pastel-text">0%</span>
+                            <span class="text-xs text-pastel-muted">เสร็จสมบูรณ์</span>
+                        </div>
+                    </div>
+                    <div class="mt-6">
+                        <div class="w-full bg-pastel-pinkLight rounded-full h-3 overflow-hidden">
+                            <div id="stat-hw-bar" class="bg-pastel-pink h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-between text-xs text-pastel-muted mt-2">
+                            <span>เสร็จแล้ว <strong id="stat-hw-done" class="text-pastel-text">0</strong> งาน</span>
+                            <span>ทั้งหมด <strong id="stat-hw-total" class="text-pastel-text">0</strong> งาน</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl border border-pastel-purpleBorder shadow-sm flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-medium px-3 py-1 rounded-full bg-pastel-purpleLight text-pastel-purple">เวลาอ่านหนังสือสะสม</span>
+                        <div class="mt-4 flex items-baseline gap-2">
+                            <span id="stat-study-hours" class="text-4xl font-semibold text-pastel-text">0.0</span>
+                            <span class="text-sm text-pastel-muted">ชั่วโมง</span>
+                        </div>
+                        <p class="text-xs text-pastel-muted mt-1">หรือเท่ากับ <strong id="stat-study-minutes" class="text-pastel-purple">0</strong> นาที (<strong id="stat-pomodoro-sessions">0</strong> รอบ Pomodoro)</p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-pastel-purpleBorder flex items-center justify-between text-xs">
+                        <span class="text-pastel-muted">เป้าหมายรายสัปดาห์ (5 ชม.)</span>
+                        <span id="stat-goal-percent" class="font-semibold text-pastel-purple">0%</span>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl border border-pastel-greenBorder shadow-sm flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-medium px-3 py-1 rounded-full bg-pastel-greenLight text-pastel-green">ภาพรวมการเรียน</span>
+                        <div class="mt-4 space-y-3">
+                            <div class="flex items-center justify-between p-2.5 rounded-2xl bg-pastel-bg">
+                                <span class="text-xs text-pastel-muted flex items-center gap-2">
+                                    <i class="fa-solid fa-calendar-week text-pastel-purple"></i> วิชาเรียนทั้งหมด
+                                </span>
+                                <span id="stat-total-classes" class="font-semibold text-sm">0 คาบ</span>
+                            </div>
+                            <div class="flex items-center justify-between p-2.5 rounded-2xl bg-pastel-bg">
+                                <span class="text-xs text-pastel-muted flex items-center gap-2">
+                                    <i class="fa-solid fa-hourglass-half text-pastel-green"></i> รายการสอบที่รออยู่
+                                </span>
+                                <span id="stat-upcoming-exams" class="font-semibold text-sm">0 วิชา</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-center">
+                        <p id="stat-encouragement" class="text-xs text-pastel-green font-medium bg-pastel-greenLight py-2 px-3 rounded-xl">
+                            🌟 เริ่มต้นได้ดีมาก สู้ต่อไปนะ!
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-pastel-purpleBorder py-4 px-4 mt-auto">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-pastel-muted">
+            <div class="flex items-center gap-1.5">
+                <span class="font-medium text-pastel-purple">Study Mate</span> • เว็บแอปพลิเคชันเพื่อการศึกษา
+            </div>
+            <div>
+                ข้อมูลทั้งหมดถูกจัดเก็บอย่างปลอดภัยในเบราว์เซอร์ของคุณ ✨
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // ==================== 1. STATE MANAGEMENT ====================
+        let appState = {
+            homeworks: [],
+            schedules: [],
+            exams: [],
+            studyMinutes: 0,
+            pomodoroSessions: 0,
+            hwFilter: 'all',
+            remindBeforeMins: 15,
+            notifiedKeys: []
+        };
+
+        const DAYS_OF_WEEK = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+        const JS_DAY_MAP = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+        function getInitialDemoData() {
+            const today = new Date();
+            const addDays = (days) => {
+                const d = new Date(today);
+                d.setDate(d.getDate() + days);
+                return d.toISOString().split('T')[0];
+            };
+
+            return {
+                homeworks: [
+                    { id: 'hw1', subject: 'คณิตศาสตร์', detail: 'ทำแบบฝึกหัดเรื่องฟังก์ชัน หน้า 48', dueDate: addDays(1), priority: 'high', completed: false },
+                    { id: 'hw2', subject: 'ภาษาอังกฤษ', detail: 'เขียน Essay แนะนำตัวเอง 150 คำ', dueDate: addDays(3), priority: 'medium', completed: false },
+                    { id: 'hw3', subject: 'วิทยาศาสตร์', detail: 'สรุปผลการทดลองเรื่องเซลล์พืช', dueDate: addDays(-1), priority: 'low', completed: true }
+                ],
+                schedules: [
+                    { id: 'sch1', day: 'จันทร์', subject: 'คณิตศาสตร์พื้นฐาน (ห้อง 201)', start: '08:30', end: '10:00' },
+                    { id: 'sch2', day: 'จันทร์', subject: 'ภาษาไทย (ห้อง 104)', start: '10:15', end: '11:45' },
+                    { id: 'sch3', day: 'อังคาร', subject: 'วิทยาศาสตร์ (ห้อง Lab 2)', start: '09:00', end: '11:00' },
+                    { id: 'sch4', day: 'พุธ', subject: 'ภาษาอังกฤษสื่อสาร (ห้อง 305)', start: '13:00', end: '14:30' },
+                    { id: 'sch5', day: 'พฤหัสบดี', subject: 'สังคมศึกษา (ห้อง 202)', start: '08:30', end: '10:00' },
+                    { id: 'sch6', day: 'ศุกร์', subject: 'วิทยาการคำนวณ (ห้องคอม 1)', start: '10:00', end: '12:00' }
+                ],
+                exams: [
+                    { id: 'ex1', subject: 'สอบกลางภาค คณิตศาสตร์', note: 'บทที่ 1-2 เรื่องเซตและตรรกศาสตร์', date: addDays(5) },
+                    { id: 'ex2', subject: 'สอบย่อย คำศัพท์ภาษาอังกฤษ', note: 'คำศัพท์ Unit 1 - Unit 3 (50 คำ)', date: addDays(12) }
+                ],
+                studyMinutes: 50,
+                pomodoroSessions: 2,
+                hwFilter: 'all',
+                remindBeforeMins: 15,
+                notifiedKeys: []
+            };
+        }
+
+        function saveState() {
+            try {
+                window.name = JSON.stringify(appState);
+            } catch (e) {
+                console.warn('Cannot persist state in window.name:', e);
+            }
+            renderAll();
+        }
+
+        function loadState() {
+            try {
+                if (window.name && window.name.startsWith('{')) {
+                    const parsed = JSON.parse(window.name);
+                    appState = { ...getInitialDemoData(), ...parsed };
+                } else {
+                    appState = getInitialDemoData();
+                    window.name = JSON.stringify(appState);
+                }
+            } catch (e) {
+                appState = getInitialDemoData();
+            }
+            renderAll();
+        }
+
+        function resetDemoData() {
+            openConfirmModal(
+                'โหลดข้อมูลตัวอย่างใหม่?',
+                'ข้อมูลปัจจุบันจะถูกแทนที่ด้วยข้อมูลตัวอย่างเริ่มต้นสำหรับทดลองใช้งาน',
+                () => {
+                    appState = getInitialDemoData();
+                    saveState();
+                    showToast('รีเซ็ตข้อมูลตัวอย่างเรียบร้อยแล้ว ✨', 'success');
+                }
+            );
+        }
+
+        // ==================== 2. NAVIGATION & UI HELPERS ====================
+        function switchTab(tabName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`view-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-pastel-muted', 'hover:bg-pastel-purpleLight');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.add('tab-active');
+                activeBtn.classList.remove('text-pastel-muted', 'hover:bg-pastel-purpleLight');
+            }
+            renderAll();
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-white border-pastel-green text-pastel-text',
+                warning: 'bg-white border-pastel-pink text-pastel-text',
+                info: 'bg-white border-pastel-purple text-pastel-text'
+            };
+            const icons = {
+                success: '<i class="fa-solid fa-circle-check text-pastel-green"></i>',
+                warning: '<i class="fa-solid fa-bell text-pastel-pink"></i>',
+                info: '<i class="fa-solid fa-sparkles text-pastel-purple"></i>'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border-2 shadow-lg text-xs font-medium transform transition-all duration-300 translate-x-full opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `${icons[type] || icons.info} <span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const box = document.getElementById('confirm-modal-box');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            requestAnimationFrame(() => {
+                box.classList.remove('scale-95', 'opacity-0');
+            });
+
+            const close = () => {
+                box.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }, 200);
+            };
+
+            document.getElementById('confirm-cancel-btn').onclick = close;
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        function formatThaiDate(dateStr) {
+            if (!dateStr) return '-';
+            const date = new Date(dateStr + 'T00:00:00');
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear() + 543}`;
+        }
+
+        function calculateDaysLeft(targetDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const target = new Date(targetDateStr + 'T00:00:00');
+            target.setHours(0, 0, 0, 0);
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // ==================== 3. HOMEWORK MODULE ====================
+        function addHomework(e) {
+            e.preventDefault();
+            const subject = document.getElementById('hw-subject').value.trim();
+            const detail = document.getElementById('hw-detail').value.trim();
+            const dueDate = document.getElementById('hw-due').value;
+            const priority = document.getElementById('hw-priority').value;
+
+            if (!subject || !detail || !dueDate) return;
+
+            appState.homeworks.unshift({
+                id: 'hw_' + Date.now(),
+                subject,
+                detail,
+                dueDate,
+                priority,
+                completed: false
+            });
+
+            document.getElementById('homework-form').reset();
+            setDefaultFormDates();
+            saveState();
+            showToast('เพิ่มรายการการบ้านเรียบร้อยแล้ว 📚', 'success');
+        }
+
+        function toggleHomeworkStatus(id) {
+            const item = appState.homeworks.find(h => h.id === id);
+            if (item) {
+                item.completed = !item.completed;
+                saveState();
+                if (item.completed) {
+                    showToast(`เยี่ยมมาก! ทำการบ้านวิชา${item.subject}เสร็จแล้ว 🎉`, 'success');
+                }
+            }
+        }
+
+        function deleteHomework(id) {
+            openConfirmModal('ลบการบ้าน?', 'คุณต้องการลบรายการการบ้านนี้ใช่หรือไม่?', () => {
+                appState.homeworks = appState.homeworks.filter(h => h.id !== id);
+                saveState();
+                showToast('ลบรายการการบ้านแล้ว', 'info');
+            });
+        }
+
+        function setHwFilter(filter) {
+            appState.hwFilter = filter;
+            document.querySelectorAll('.hw-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-pastel-purple', 'text-white');
+                btn.classList.add('text-pastel-muted');
+            });
+            const active = document.getElementById(`hw-filter-${filter}`);
+            if (active) {
+                active.classList.add('bg-pastel-purple', 'text-white');
+                active.classList.remove('text-pastel-muted');
+            }
+            renderHomeworks();
+        }
+
+        function renderHomeworks() {
+            const listEl = document.getElementById('homework-list');
+            const filtered = appState.homeworks.filter(h => {
+                if (appState.hwFilter === 'pending') return !h.completed;
+                if (appState.hwFilter === 'completed') return h.completed;
+                return true;
+            });
+
+            const priorityBadge = {
+                high: '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pastel-pinkLight text-pastel-pink">🔥 ด่วนมาก</span>',
+                medium: '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pastel-purpleLight text-pastel-purple">⭐ ปานกลาง</span>',
+                low: '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-pastel-greenLight text-pastel-green">🍀 ทั่วไป</span>'
+            };
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-8 border border-dashed border-pastel-purpleBorder text-center text-pastel-muted text-sm">
+                        <i class="fa-solid fa-face-smile-beam text-3xl text-pastel-purple mb-2"></i>
+                        <p>ไม่มีรายการการบ้านในหมวดนี้</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(hw => {
+                const daysLeft = calculateDaysLeft(hw.dueDate);
+                let dueTag = `<span class="text-xs text-pastel-muted">ส่ง ${formatThaiDate(hw.dueDate)}</span>`;
+                if (!hw.completed) {
+                    if (daysLeft < 0) dueTag = `<span class="text-xs text-red-500 font-medium">เลยกำหนด ${Math.abs(daysLeft)} วัน</span>`;
+                    else if (daysLeft === 0) dueTag = `<span class="text-xs text-pastel-pink font-semibold">ส่งวันนี้!</span>`;
+                    else if (daysLeft === 1) dueTag = `<span class="text-xs text-amber-600 font-medium">ส่งพรุ่งนี้</span>`;
+                }
+
+                return `
+                <div class="bg-white p-4 rounded-3xl border ${hw.completed ? 'border-pastel-greenBorder bg-pastel-greenLight/20 opacity-75' : 'border-pastel-purpleBorder'} card-hover flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <button onclick="toggleHomeworkStatus('${hw.id}')" class="mt-0.5 w-6 h-6 rounded-xl border-2 flex items-center justify-center shrink-0 transition ${hw.completed ? 'bg-pastel-green border-pastel-green text-white' : 'border-pastel-purpleBorder hover:border-pastel-purple'}">
+                            ${hw.completed ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+                        </button>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <span class="font-semibold text-sm ${hw.completed ? 'line-through text-pastel-muted' : 'text-pastel-text'}">${escapeHTML(hw.subject)}</span>
+                                ${priorityBadge[hw.priority] || priorityBadge.medium}
+                            </div>
+                            <p class="text-xs text-pastel-muted mb-2 ${hw.completed ? 'line-through' : ''}">${escapeHTML(hw.detail)}</p>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-regular fa-calendar text-[11px] text-pastel-purple"></i>
+                                ${dueTag}
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="deleteHomework('${hw.id}')" class="text-pastel-muted hover:text-pastel-pink p-1.5 rounded-xl hover:bg-pastel-pinkLight transition" title="ลบการบ้าน">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        // ==================== 4. SCHEDULE MODULE ====================
+        function addSchedule(e) {
+            e.preventDefault();
+            const day = document.getElementById('sch-day').value;
+            const subject = document.getElementById('sch-subject').value.trim();
+            const start = document.getElementById('sch-start').value;
+            const end = document.getElementById('sch-end').value;
+
+            if (!subject || !start || !end) return;
+
+            appState.schedules.push({
+                id: 'sch_' + Date.now(),
+                day,
+                subject,
+                start,
+                end
+            });
+
+            document.getElementById('sch-subject').value = '';
+            saveState();
+            showToast(`เพิ่มวิชา${subject}ในวัน${day}แล้ว 📅`, 'success');
+        }
+
+        function deleteSchedule(id) {
+            openConfirmModal('ลบวิชาเรียน?', 'คุณต้องการลบวิชานี้ออกจากตารางเรียนใช่หรือไม่?', () => {
+                appState.schedules = appState.schedules.filter(s => s.id !== id);
+                saveState();
+                showToast('ลบวิชาเรียนเรียบร้อยแล้ว', 'info');
+            });
+        }
+
+        function renderSchedule() {
+            const gridEl = document.getElementById('schedule-grid');
+            const todayName = JS_DAY_MAP[new Date().getDay()];
+
+            gridEl.innerHTML = DAYS_OF_WEEK.map(day => {
+                const classes = appState.schedules
+                    .filter(s => s.day === day)
+                    .sort((a, b) => a.start.localeCompare(b.start));
+                const isToday = day === todayName;
+
+                return `
+                <div class="bg-white rounded-3xl p-5 border-2 ${isToday ? 'border-pastel-purple shadow-md shadow-purple-100' : 'border-pastel-purpleBorder'} flex flex-col">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-pastel-purpleBorder/60">
+                        <span class="font-semibold text-sm flex items-center gap-2">
+                            วัน${day}
+                            ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-pastel-purple text-white text-[10px]">วันนี้</span>' : ''}
+                        </span>
+                        <span class="text-xs text-pastel-muted">${classes.length} คาบ</span>
+                    </div>
+                    <div class="space-y-2.5 flex-1">
+                        ${classes.length === 0 ? `
+                            <p class="text-xs text-pastel-muted text-center py-6 bg-pastel-bg rounded-2xl">ไม่มีตารางเรียน</p>
+                        ` : classes.map(cls => `
+                            <div class="p-3 rounded-2xl bg-pastel-purpleLight/50 border border-pastel-purpleBorder flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-semibold text-pastel-purple mb-0.5">${cls.start} - ${cls.end} น.</div>
+                                    <div class="text-xs font-medium text-pastel-text truncate">${escapeHTML(cls.subject)}</div>
+                                </div>
+                                <button onclick="deleteSchedule('${cls.id}')" class="text-pastel-muted hover:text-pastel-pink p-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-xmark text-xs"></i>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // ==================== 5. EXAMS MODULE ====================
+        function addExam(e) {
+            e.preventDefault();
+            const subject = document.getElementById('exam-subject').value.trim();
+            const note = document.getElementById('exam-note').value.trim();
+            const date = document.getElementById('exam-date').value;
+
+            if (!subject || !date) return;
+
+            appState.exams.push({
+                id: 'ex_' + Date.now(),
+                subject,
+                note,
+                date
+            });
+
+            document.getElementById('exam-form').reset();
+            setDefaultFormDates();
+            saveState();
+            showToast('บันทึกกำหนดการสอบแล้ว ⏳', 'success');
+        }
+
+        function deleteExam(id) {
+            openConfirmModal('ลบวันสอบ?', 'คุณต้องการลบรายการสอบนี้ใช่หรือไม่?', () => {
+                appState.exams = appState.exams.filter(ex => ex.id !== id);
+                saveState();
+                showToast('ลบรายการสอบแล้ว', 'info');
+            });
+        }
+
+        function renderExams() {
+            const listEl = document.getElementById('exams-list');
+            const sorted = [...appState.exams].sort((a, b) => a.date.localeCompare(b.date));
+
+            if (sorted.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-8 border border-dashed border-pastel-greenBorder text-center text-pastel-muted text-sm">
+                        <i class="fa-solid fa-calendar-check text-3xl text-pastel-green mb-2"></i>
+                        <p>ยังไม่มีกำหนดการสอบ เพิ่มวิชาที่กำลังจะสอบได้เลย!</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = sorted.map(ex => {
+                const daysLeft = calculateDaysLeft(ex.date);
+                let badgeHtml = `<span class="text-2xl font-bold text-pastel-green">${daysLeft}</span> <span class="text-xs text-pastel-muted">วัน</span>`;
+                let cardBorder = 'border-pastel-greenBorder';
+
+                if (daysLeft < 0) {
+                    badgeHtml = `<span class="text-sm font-semibold text-pastel-muted">สอบผ่านไปแล้ว</span>`;
+                    cardBorder = 'border-gray-200 opacity-70';
+                } else if (daysLeft === 0) {
+                    badgeHtml = `<span class="text-lg font-bold text-pastel-pink">สอบวันนี้!</span>`;
+                    cardBorder = 'border-pastel-pink';
+                } else if (daysLeft <= 3) {
+                    badgeHtml = `<span class="text-2xl font-bold text-pastel-pink">${daysLeft}</span> <span class="text-xs text-pastel-pink">วัน (ใกล้มาก!)</span>`;
+                    cardBorder = 'border-pastel-pinkBorder';
+                }
+
+                return `
+                <div class="bg-white p-5 rounded-3xl border-2 ${cardBorder} card-hover flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <span class="px-2.5 py-1 rounded-full bg-pastel-greenLight text-pastel-green text-[11px] font-medium">
+                                <i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(ex.date)}
+                            </span>
+                            <button onclick="deleteExam('${ex.id}')" class="text-pastel-muted hover:text-pastel-pink p-1 rounded-lg transition">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                        <h3 class="font-semibold text-base text-pastel-text mb-1">${escapeHTML(ex.subject)}</h3>
+                        <p class="text-xs text-pastel-muted mb-4">${ex.note ? escapeHTML(ex.note) : 'ไม่มีหมายเหตุเพิ่มเติม'}</p>
+                    </div>
+                    <div class="pt-3 border-t border-pastel-purpleBorder/50 flex items-center justify-between">
+                        <span class="text-xs text-pastel-muted">เหลือเวลาอีก</span>
+                        <div>${badgeHtml}</div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // ==================== 6. POMODORO TIMER MODULE ====================
+        let timerInterval = null;
+        let currentMode = 'focus';
+        let totalSeconds = 25 * 60;
+        let remainingSeconds = 25 * 60;
+        let isRunning = false;
+
+        function setTimerMode(mode, minutes) {
+            pauseTimer();
+            currentMode = mode;
+            totalSeconds = minutes * 60;
+            remainingSeconds = totalSeconds;
+
+            document.querySelectorAll('.timer-mode-btn').forEach(btn => {
+                btn.classList.remove('bg-pastel-purple', 'text-white', 'shadow-sm');
+                btn.classList.add('text-pastel-muted');
+            });
+            const active = document.getElementById(`mode-${mode}`);
+            if (active) {
+                active.classList.add('bg-pastel-purple', 'text-white', 'shadow-sm');
+                active.classList.remove('text-pastel-muted');
+            }
+
+            const labels = { focus: 'พร้อมเริ่มโฟกัส!', short: 'เวลาพักสายตาสั้นๆ', long: 'พักผ่อนให้เต็มที่นะ' };
+            document.getElementById('timer-status-label').textContent = labels[mode];
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(remainingSeconds / 60);
+            const secs = remainingSeconds % 60;
+            document.getElementById('timer-display').textContent =
+                `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            const ring = document.getElementById('timer-progress-ring');
+            const circumference = 276.46;
+            const offset = circumference - (remainingSeconds / totalSeconds) * circumference;
+            ring.style.strokeDashoffset = offset;
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            document.getElementById('btn-timer-start').classList.add('hidden');
+            document.getElementById('btn-timer-pause').classList.remove('hidden');
+            document.getElementById('timer-status-label').textContent =
+                currentMode === 'focus' ? 'กำลังโฟกัสอ่านหนังสือ...' : 'กำลังพักผ่อน...';
+
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 0) {
+                    remainingSeconds--;
+                    updateTimerDisplay();
+                } else {
+                    completeTimerCycle();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('btn-timer-start').classList.remove('hidden');
+            document.getElementById('btn-timer-pause').classList.add('hidden');
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            remainingSeconds = totalSeconds;
+            document.getElementById('timer-status-label').textContent = 'รีเซ็ตเวลาแล้ว';
+            updateTimerDisplay();
+        }
+
+        function playChimeSound() {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    Tone.start();
+                    const synth = new Tone.Synth().toDestination();
+                    const now = Tone.now();
+                    synth.triggerAttackRelease('C5', '8n', now);
+                    synth.triggerAttackRelease('E5', '8n', now + 0.15);
+                    synth.triggerAttackRelease('G5', '4n', now + 0.3);
+                }
+            } catch (e) {
+                console.warn('Audio notification skipped:', e);
+            }
+        }
+
+        function completeTimerCycle() {
+            pauseTimer();
+            playChimeSound();
+
+            if (currentMode === 'focus') {
+                const earnedMins = Math.round(totalSeconds / 60);
+                appState.studyMinutes += earnedMins;
+                appState.pomodoroSessions += 1;
+                saveState();
+                showToast(`ยอดเยี่ยม! อ่านหนังสือครบ ${earnedMins} นาทีแล้ว 🎉`, 'success');
+                triggerSystemNotification('🍅 หมดเวลาโฟกัสแล้ว!', `คุณอ่านหนังสือครบ ${earnedMins} นาทีแล้ว พักสายตาสัก 5 นาทีนะ`);
+                setTimerMode('short', 5);
+            } else {
+                showToast('หมดเวลาพักแล้ว กลับมาลุยกันต่อเถอะ! 💪', 'info');
+                triggerSystemNotification('⏰ หมดเวลาพักแล้ว!', 'ได้เวลากลับมาอ่านหนังสือต่อแล้ว สู้ๆ นะ!');
+                setTimerMode('focus', 25);
+            }
+        }
+
+        function logManualStudyTime(mins) {
+            appState.studyMinutes += mins;
+            appState.pomodoroSessions += 1;
+            playChimeSound();
+            saveState();
+            showToast(`บันทึกเวลาอ่านหนังสือเพิ่ม ${mins} นาทีเรียบร้อย ✨`, 'success');
+        }
+
+        // ==================== 7. DASHBOARD & STATS RENDERER ====================
+        function renderDashboardAndStats() {
+            const now = new Date();
+            const todayName = JS_DAY_MAP[now.getDay()];
+            const monthsFull = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            document.getElementById('header-date-text').textContent =
+                `วัน${todayName}ที่ ${now.getDate()} ${monthsFull[now.getMonth()]} ${now.getFullYear() + 543}`;
+
+            const pendingHws = appState.homeworks.filter(h => !h.completed);
+            const completedHws = appState.homeworks.filter(h => h.completed);
+            const totalHws = appState.homeworks.length;
+            const todayClasses = appState.schedules
+                .filter(s => s.day === todayName)
+                .sort((a, b) => a.start.localeCompare(b.start));
+            const upcomingExams = appState.exams
+                .filter(ex => calculateDaysLeft(ex.date) >= 0)
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            // Badges & Top KPIs
+            document.getElementById('badge-hw-count').textContent = pendingHws.length;
+            document.getElementById('dash-hw-pending').textContent = pendingHws.length;
+            document.getElementById('dash-today-name').textContent = `วัน${todayName}`;
+            document.getElementById('dash-today-classes').textContent = todayClasses.length;
+            document.getElementById('dash-study-mins').innerHTML = `${appState.studyMinutes} <span class="text-sm font-normal">นาที</span>`;
+            document.getElementById('pomo-total-mins').textContent = appState.studyMinutes;
+
+            if (upcomingExams.length > 0) {
+                const next = upcomingExams[0];
+                const d = calculateDaysLeft(next.date);
+                document.getElementById('dash-next-exam-days').textContent = d === 0 ? 'วันนี้!' : `อีก ${d} วัน`;
+                document.getElementById('dash-next-exam-subject').textContent = next.subject;
+            } else {
+                document.getElementById('dash-next-exam-days').textContent = '-';
+                document.getElementById('dash-next-exam-subject').textContent = 'ยังไม่มีกำหนดสอบ';
+            }
+
+            // Dashboard Urgent Homework
+            const dashHwEl = document.getElementById('dash-hw-list');
+            if (pendingHws.length === 0) {
+                dashHwEl.innerHTML = `<p class="text-xs text-pastel-muted text-center py-6 bg-pastel-bg rounded-2xl">เย้! เคลียร์การบ้านครบหมดแล้ว 🎉</p>`;
+            } else {
+                dashHwEl.innerHTML = pendingHws.slice(0, 3).map(hw => `
+                    <div class="p-3 rounded-2xl bg-pastel-bg border border-pastel-purpleBorder flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-pastel-text truncate">${escapeHTML(hw.subject)}</div>
+                            <div class="text-[11px] text-pastel-muted truncate">${escapeHTML(hw.detail)}</div>
+                        </div>
+                        <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-pastel-pinkLight text-pastel-pink shrink-0">
+                            ${formatThaiDate(hw.dueDate)}
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Dashboard Today's Schedule
+            const dashSchEl = document.getElementById('dash-schedule-list');
+            if (todayClasses.length === 0) {
+                dashSchEl.innerHTML = `<p class="text-xs text-pastel-muted text-center py-6 bg-pastel-bg rounded-2xl">วันนี้ไม่มีตารางเรียน พักผ่อนหรือทบทวนบทเรียนได้เต็มที่!</p>`;
+            } else {
+                dashSchEl.innerHTML = todayClasses.map(cls => `
+                    <div class="p-3 rounded-2xl bg-pastel-bg border border-pastel-purpleBorder flex items-center justify-between gap-2">
+                        <div class="text-xs font-medium text-pastel-text truncate">${escapeHTML(cls.subject)}</div>
+                        <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-pastel-purpleLight text-pastel-purple shrink-0">
+                            ${cls.start} - ${cls.end}
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Stats Tab
+            const hwPercent = totalHws === 0 ? 0 : Math.round((completedHws.length / totalHws) * 100);
+            document.getElementById('stat-hw-percent').textContent = `${hwPercent}%`;
+            document.getElementById('stat-hw-bar').style.width = `${hwPercent}%`;
+            document.getElementById('stat-hw-done').textContent = completedHws.length;
+            document.getElementById('stat-hw-total').textContent = totalHws;
+
+            const hours = (appState.studyMinutes / 60).toFixed(1);
+            const goalPercent = Math.min(100, Math.round((appState.studyMinutes / 300) * 100));
+            document.getElementById('stat-study-hours').textContent = hours;
+            document.getElementById('stat-study-minutes').textContent = appState.studyMinutes;
+            document.getElementById('stat-pomodoro-sessions').textContent = appState.pomodoroSessions;
+            document.getElementById('stat-goal-percent').textContent = `${goalPercent}%`;
+
+            document.getElementById('stat-total-classes').textContent = `${appState.schedules.length} คาบ`;
+            document.getElementById('stat-upcoming-exams').textContent = `${upcomingExams.length} วิชา`;
+        }
+
+        function setDefaultFormDates() {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toISOString().split('T')[0];
+
+            const nextWeek = new Date();
+            nextWeek.setDate(nextWeek.getDate() + 7);
+            const nextWeekStr = nextWeek.toISOString().split('T')[0];
+
+            const hwDue = document.getElementById('hw-due');
+            const exDate = document.getElementById('exam-date');
+            if (hwDue && !hwDue.value) hwDue.value = tomorrowStr;
+            if (exDate && !exDate.value) exDate.value = nextWeekStr;
+        }
+
+        function renderAll() {
+            renderHomeworks();
+            renderSchedule();
+            renderExams();
+            renderDashboardAndStats();
+            checkAllReminders(false);
+        }
+
+        // ==================== 8. PWA & NOTIFICATION ENGINE ====================
+        let deferredInstallPrompt = null;
+
+        function setupDynamicManifest() {
+            const manifest = {
+                name: "Study Mate - ผู้ช่วยจัดการการเรียน",
+                short_name: "Study Mate",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#FAF8FF",
+                theme_color: "#9B7EDE",
+                icons: [
+                    {
+                        src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%239B7EDE'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>🎓</text></svg>",
+                        sizes: "192x192",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const stringManifest = JSON.stringify(manifest);
+            const blob = new Blob([stringManifest], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(blob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestURL;
+            document.head.appendChild(link);
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+
+        async function triggerAppInstall() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    showToast('กำลังติดตั้งแอป Study Mate ลงเครื่องของคุณ 🎉', 'success');
+                }
+                deferredInstallPrompt = null;
+            } else {
+                const modal = document.getElementById('install-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeInstallModal() {
+            const modal = document.getElementById('install-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleNotificationDrawer() {
+            const drawer = document.getElementById('notif-drawer');
+            const panel = document.getElementById('notif-drawer-panel');
+            if (drawer.classList.contains('hidden')) {
+                updatePermissionUI();
+                checkAllReminders(false);
+                drawer.classList.remove('hidden');
+                drawer.classList.add('flex');
+                requestAnimationFrame(() => {
+                    panel.classList.remove('translate-x-full');
+                });
+            } else {
+                panel.classList.add('translate-x-full');
+                setTimeout(() => {
+                    drawer.classList.add('hidden');
+                    drawer.classList.remove('flex');
+                }, 300);
+            }
+        }
+
+        function updatePermissionUI() {
+            const statusText = document.getElementById('perm-status-text');
+            const btn = document.getElementById('btn-enable-notif');
+            const remindSelect = document.getElementById('remind-before-mins');
+            if (remindSelect) remindSelect.value = appState.remindBeforeMins || 15;
+
+            if (!('Notification' in window)) {
+                statusText.textContent = 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนนอกแอป';
+                btn.classList.add('hidden');
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                statusText.innerHTML = '<span class="text-pastel-green font-medium">✅ เปิดใช้งานการแจ้งเตือนแล้ว</span>';
+                btn.textContent = 'เปิดอยู่';
+                btn.className = 'px-3 py-1.5 rounded-xl bg-pastel-greenLight text-pastel-green text-xs font-medium cursor-default';
+            } else if (Notification.permission === 'denied') {
+                statusText.innerHTML = '<span class="text-pastel-pink font-medium">❌ ถูกบล็อก (กรุณาเปิดในการตั้งค่าเบราว์เซอร์)</span>';
+                btn.textContent = 'ถูกบล็อก';
+            } else {
+                statusText.textContent = 'สถานะ: ยังไม่ได้อนุญาตการแจ้งเตือน';
+            }
+        }
+
+        async function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                showToast('อุปกรณ์นี้รองรับเฉพาะการแจ้งเตือนภายในแอป', 'warning');
+                return;
+            }
+            const permission = await Notification.requestPermission();
+            updatePermissionUI();
+            if (permission === 'granted') {
+                showToast('เปิดระบบแจ้งเตือนเรียบร้อยแล้ว 🔔', 'success');
+                triggerSystemNotification('Study Mate พร้อมแจ้งเตือนแล้ว! 🌸', 'เราจะคอยเตือนการบ้าน วันสอบ และคาบเรียนให้คุณเอง');
+            } else {
+                showToast('ไม่ได้รับอนุญาตให้ส่งการแจ้งเตือน', 'warning');
+            }
+        }
+
+        function triggerSystemNotification(title, body) {
+            playChimeSound();
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification(title, {
+                        body: body,
+                        icon: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%239B7EDE'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>🎓</text></svg>"
+                    });
+                } catch (e) {
+                    console.warn('Notification error:', e);
+                }
+            }
+        }
+
+        function sendTestNotification() {
+            showToast('🔔 ตัวอย่างแจ้งเตือน: อย่าลืมทบทวนบทเรียนวันนี้นะ!', 'info');
+            triggerSystemNotification('📚 Study Mate แจ้งเตือนทดสอบ', 'ระบบแจ้งเตือนทำงานปกติ พร้อมเตือนทุกกำหนดการสำคัญของคุณ!');
+        }
+
+        function updateReminderSetting(mins) {
+            appState.remindBeforeMins = parseInt(mins, 10) || 15;
+            saveState();
+            showToast(`ตั้งค่าเตือนล่วงหน้าก่อนเรียน ${appState.remindBeforeMins} นาทีแล้ว`, 'info');
+        }
+
+        function checkAllReminders(forceAlert = false) {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const todayName = JS_DAY_MAP[now.getDay()];
+            const currentMinutesOfDay = now.getHours() * 60 + now.getMinutes();
+            const remindThreshold = appState.remindBeforeMins || 15;
+
+            const activeAlerts = [];
+
+            // 1. การบ้านใกล้ส่ง (วันนี้ / พรุ่งนี้ / เลยกำหนด)
+            appState.homeworks.filter(h => !h.completed).forEach(hw => {
+                const daysLeft = calculateDaysLeft(hw.dueDate);
+                if (daysLeft <= 1) {
+                    const label = daysLeft < 0 ? 'เลยกำหนดส่งแล้ว!' : (daysLeft === 0 ? 'ส่งวันนี้!' : 'ส่งพรุ่งนี้!');
+                    activeAlerts.push({
+                        key: `hw-${hw.id}-${todayStr}`,
+                        color: 'pink',
+                        icon: 'fa-book-open',
+                        title: `การบ้านวิชา${hw.subject} (${label})`,
+                        desc: hw.detail
+                    });
+                }
+            });
+
+            // 2. วันสอบใกล้ถึง (ภายใน 3 วัน)
+            appState.exams.forEach(ex => {
+                const daysLeft = calculateDaysLeft(ex.date);
+                if (daysLeft >= 0 && daysLeft <= 3) {
+                    const label = daysLeft === 0 ? 'สอบวันนี้!' : `อีก ${daysLeft} วันจะสอบ`;
+                    activeAlerts.push({
+                        key: `ex-${ex.id}-${todayStr}`,
+                        color: 'green',
+                        icon: 'fa-hourglass-half',
+                        title: `${ex.subject} (${label})`,
+                        desc: ex.note || 'เตรียมตัวทบทวนเนื้อหาให้พร้อมนะ'
+                    });
+                }
+            });
+
+            // 3. คาบเรียนกำลังจะเริ่ม
+            appState.schedules.filter(s => s.day === todayName).forEach(cls => {
+                const [h, m] = cls.start.split(':').map(Number);
+                const classStartMins = h * 60 + m;
+                const diff = classStartMins - currentMinutesOfDay;
+
+                if (diff > 0 && diff <= remindThreshold) {
+                    activeAlerts.push({
+                        key: `sch-${cls.id}-${todayStr}`,
+                        color: 'purple',
+                        icon: 'fa-clock',
+                        title: `อีก ${diff} นาที จะถึงคาบเรียน ${cls.subject}`,
+                        desc: `เวลาเรียน ${cls.start} - ${cls.end} น.`
+                    });
+                }
+            });
+
+            // อัปเดตตัวเลขกระดิ่ง
+            const badge = document.getElementById('notif-badge');
+            if (activeAlerts.length > 0) {
+                badge.textContent = activeAlerts.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            // แสดงรายการใน Drawer
+            const notifListEl = document.getElementById('notif-list');
+            if (notifListEl) {
+                if (activeAlerts.length === 0) {
+                    notifListEl.innerHTML = `
+                        <div class="text-center py-8 bg-pastel-bg rounded-2xl border border-dashed border-pastel-purpleBorder text-pastel-muted text-xs">
+                            <i class="fa-regular fa-bell-slash text-2xl text-pastel-purple mb-2"></i>
+                            <p>ไม่มีการแจ้งเตือนเร่งด่วนในขณะนี้</p>
+                        </div>`;
+                } else {
+                    notifListEl.innerHTML = activeAlerts.map(item => `
+                        <div class="p-3.5 rounded-2xl bg-pastel-${item.color}Light/60 border border-pastel-${item.color}Border flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-white text-pastel-${item.color} flex items-center justify-center shrink-0 shadow-xs">
+                                <i class="fa-solid ${item.icon} text-xs"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold text-pastel-text">${escapeHTML(item.title)}</div>
+                                <div class="text-[11px] text-pastel-muted mt-0.5">${escapeHTML(item.desc)}</div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            // ส่ง Push เตือนอัตโนมัติสำหรับรายการใหม่
+            if (!Array.isArray(appState.notifiedKeys)) appState.notifiedKeys = [];
+            let hasNewAlert = false;
+
+            activeAlerts.forEach(alert => {
+                if (!appState.notifiedKeys.includes(alert.key)) {
+                    appState.notifiedKeys.push(alert.key);
+                    hasNewAlert = true;
+                    showToast(`🔔 ${alert.title}`, 'warning');
+                    triggerSystemNotification(`Study Mate: ${alert.title}`, alert.desc);
+                }
+            });
+
+            if (hasNewAlert) {
+                try { window.name = JSON.stringify(appState); } catch (e) {}
+            } else if (forceAlert) {
+                showToast('อัปเดตรายการแจ้งเตือนล่าสุดแล้ว ✨', 'info');
+            }
+        }
+
+        // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บเสร็จ
+        window.onload = function () {
+            setupDynamicManifest();
+            setDefaultFormDates();
+            loadState();
+            updateTimerDisplay();
+            setInterval(() => checkAllReminders(false), 30000);
+        };
+    </script>
+</body>
+</html>
